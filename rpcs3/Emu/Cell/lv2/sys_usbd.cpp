@@ -1,9 +1,12 @@
 #include "stdafx.h"
+
 #include "sys_usbd.h"
 #include "sys_ppu_thread.h"
 #include "sys_sync.h"
 
 #include <queue>
+#include <thread>
+#include <vector>
 #include "Emu/System.h"
 #include "Emu/system_config.h"
 #include "Emu/IdManager.h"
@@ -29,6 +32,8 @@
 #include "Emu/Io/buzz_config.h"
 #include "Emu/Io/GameTablet.h"
 #include "Emu/Io/GunCon3.h"
+#include "Emu/Io/PSP.h"
+#include "Emu/Io/pspcm_manager.h"
 #include "Emu/Io/TopShotElite.h"
 #include "Emu/Io/TopShotFearmaster.h"
 #include "Emu/Io/Turntable.h"
@@ -148,6 +153,7 @@ public:
 	void disconnect_usb_device(std::shared_ptr<usb_device> dev, bool update_usb_devices = false);
 	void reconnect_usb_device(u32 assigned_number);
 	void set_usb_device_attached(usb_device* raw_dev, bool attached);
+	void print_dev_list();
 
 	// Map of devices actively handled by the ps3(device_id, device)
 	std::map<u32, std::pair<UsbInternalDevice, std::shared_ptr<usb_device>>> handled_devices;
@@ -734,7 +740,7 @@ void usb_handler_thread::transfer_complete(struct libusb_transfer* transfer)
 
 	if (transfer->status != 0)
 	{
-		sys_usbd.error("Transfer Error: %d", +transfer->status);
+		sys_usbd.error("Transfer Error: ep=0x%x, status=%d", +transfer->endpoint, +transfer->status);
 	}
 
 	switch (transfer->status)
@@ -1049,6 +1055,31 @@ void usb_handler_thread::set_usb_device_attached(usb_device* raw_dev, bool attac
 	}
 }
 
+void usb_handler_thread::print_dev_list()
+{
+	for (u32 index = 1; index < ::size32(handled_devices); index++)
+	{
+		if (handled_devices[index].second)
+		{
+			sys_usbd.error("print_dev_list : handled_devices : UsbInternalDevice=%d/%d, VID=0x%04x, PID=0x%04x",
+				handled_devices[index].first.device_high, handled_devices[index].first.device_low,
+				handled_devices[index].second->device._device.idVendor,
+				handled_devices[index].second->device._device.idProduct);
+		}
+		else
+		{
+			sys_usbd.error("print_dev_list : handled_devices : UsbInternalDevice=%d/%d, nullptr",
+				handled_devices[index].first.device_high, handled_devices[index].first.device_low);
+		}
+	}
+
+	for (const auto& dev : usb_devices)
+	{
+		sys_usbd.error("print_dev_list : usb_devices : nr=%d VID=0x%04x, PID=0x%04x",
+			dev->assigned_number, dev->device._device.idVendor, dev->device._device.idProduct);
+	}
+}
+
 void connect_usb_controller(u8 index, input::product_type type)
 {
 	auto usbh = g_fxo->try_get<named_thread<usb_handler_thread>>();
@@ -1181,6 +1212,24 @@ error_code sys_usbd_initialize(ppu_thread& ppu, vm::ptr<u32> handle)
 		// Must not occur (lv2 allows multiple handles, cellUsbd does not)
 		ensure(!usbh.is_init.exchange(true));
 	}
+
+	// The PSP link: it tells when a PSP is there, this plugs the emulated device in and out.
+	g_fxo->init<named_thread<pspcm_manager>>(
+		[](const pspcm_descriptors* desc)
+		{
+			auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
+			std::lock_guard lock(usbh.mutex);
+			auto dev = std::make_shared<usb_device_psp>(usbh.get_new_location(), desc);
+			// Listed in usb_devices as well: the game may register its LDD long after the PSP connected
+			usbh.connect_usb_device(dev, true);
+			return dev;
+		},
+		[](const std::shared_ptr<usb_device_psp>& dev)
+		{
+			auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
+			std::lock_guard lock(usbh.mutex);
+			usbh.disconnect_usb_device(dev, true);
+		});
 
 	ppu.check_state();
 	*handle = 0x115B;
