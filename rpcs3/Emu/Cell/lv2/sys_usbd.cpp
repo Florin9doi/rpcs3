@@ -2,6 +2,8 @@
 #include "sys_usbd.h"
 #include "sys_ppu_thread.h"
 #include "sys_sync.h"
+#include "sys_memory.h"
+#include "util/asm.hpp"
 
 #include <queue>
 #include "Emu/System.h"
@@ -1720,19 +1722,179 @@ error_code sys_usbd_event_port_send(ppu_thread& ppu, u32 handle, u64 arg1, u64 a
 	return CELL_OK;
 }
 
-error_code sys_usbd_allocate_memory(ppu_thread& ppu)
+// Memory handed out by the usbd memory syscalls (cellUsbdAllocateMemory, cellUsbdAllocateSharedMemory...)
+struct usbd_memory_manager
+{
+	shared_mutex mutex;
+	std::map<u32, u32> allocations; // addr -> size
+	std::map<u32, u32> shared;      // shared memory id -> addr
+	u32 next_shared_id = 1;
+
+	// TODO: Savestate support (allocations are restored with vm, but not tracked here afterwards)
+
+	u32 allocate(u32 size)
+	{
+		if (!size || size > 0x1000'0000)
+		{
+			return 0;
+		}
+
+		// Round up to 64k pages, use 1M alignment for 1M multiples
+		const u32 align = size % 0x100000 == 0 ? 0x100000 : 0x10000;
+		size = utils::align<u32>(size, 0x10000);
+
+		auto& dct = g_fxo->get<lv2_memory_container>();
+
+		if (!dct.take(size))
+		{
+			return 0;
+		}
+
+		const u32 addr = allocate_user_memory(size, align);
+
+		if (!addr)
+		{
+			dct.free(size);
+			return 0;
+		}
+
+		vm::lock_sudo(addr, size);
+		allocations.emplace(addr, size);
+		return addr;
+	}
+
+	bool free(u32 addr)
+	{
+		const auto found = allocations.find(addr);
+
+		if (found == allocations.end())
+		{
+			return false;
+		}
+
+		std::erase_if(shared, [&](const auto& entry) { return entry.second == addr; });
+
+		ensure(vm::dealloc(addr));
+		g_fxo->get<lv2_memory_container>().free(found->second);
+		allocations.erase(found);
+		return true;
+	}
+};
+
+// lv2 syscall 550 (0x226), used by cellUsbdAllocateMemory
+error_code sys_usbd_allocate_memory(ppu_thread& ppu, u32 handle, vm::ptr<u32> addr, u32 size)
 {
 	ppu.state += cpu_flag::wait;
 
-	sys_usbd.todo("sys_usbd_allocate_memory()");
+	sys_usbd.warning("sys_usbd_allocate_memory(handle=0x%x, addr=*0x%x, size=0x%x)", handle, addr, size);
+
+	if (!g_fxo->get<named_thread<usb_handler_thread>>().is_init)
+		return CELL_EINVAL;
+
+	auto& mm = g_fxo->get<usbd_memory_manager>();
+	std::lock_guard lock(mm.mutex);
+
+	const u32 alloc_addr = mm.allocate(size);
+
+	if (!alloc_addr)
+		return CELL_ENOMEM;
+
+	sys_usbd.notice("sys_usbd_allocate_memory(): Allocated 0x%x (size=0x%x)", alloc_addr, size);
+
+	ppu.check_state();
+	*addr = alloc_addr;
 	return CELL_OK;
 }
 
-error_code sys_usbd_free_memory(ppu_thread& ppu)
+// lv2 syscall 551 (0x227), used by cellUsbdFreeMemory
+error_code sys_usbd_free_memory(ppu_thread& ppu, u32 handle, u32 addr)
 {
 	ppu.state += cpu_flag::wait;
 
-	sys_usbd.todo("sys_usbd_free_memory()");
+	sys_usbd.warning("sys_usbd_free_memory(handle=0x%x, addr=0x%x)", handle, addr);
+
+	if (!g_fxo->get<named_thread<usb_handler_thread>>().is_init)
+		return CELL_EINVAL;
+
+	auto& mm = g_fxo->get<usbd_memory_manager>();
+	std::lock_guard lock(mm.mutex);
+
+	if (!mm.free(addr))
+		return CELL_EINVAL;
+
+	return CELL_OK;
+}
+
+// lv2 syscall 567 (0x237), used by cellUsbdMapSharedMemory
+error_code sys_usbd_map_shared_memory(ppu_thread& ppu, u32 handle, u32 id, vm::ptr<u32> addr)
+{
+	ppu.state += cpu_flag::wait;
+
+	sys_usbd.warning("sys_usbd_map_shared_memory(handle=0x%x, id=0x%x, addr=*0x%x)", handle, id, addr);
+
+	if (!g_fxo->get<named_thread<usb_handler_thread>>().is_init)
+		return CELL_EINVAL;
+
+	auto& mm = g_fxo->get<usbd_memory_manager>();
+	std::lock_guard lock(mm.mutex);
+
+	const auto found = mm.shared.find(id);
+
+	if (found == mm.shared.end())
+		return CELL_ESRCH;
+
+	// There is only one process, so the memory is already mapped where it was allocated
+	ppu.check_state();
+	*addr = found->second;
+	return CELL_OK;
+}
+
+// lv2 syscall 568 (0x238), used by cellUsbdUnmapSharedMemory
+error_code sys_usbd_unmap_shared_memory(ppu_thread& ppu, u32 handle, u32 addr)
+{
+	ppu.state += cpu_flag::wait;
+
+	sys_usbd.warning("sys_usbd_unmap_shared_memory(handle=0x%x, addr=0x%x)", handle, addr);
+
+	if (!g_fxo->get<named_thread<usb_handler_thread>>().is_init)
+		return CELL_EINVAL;
+
+	auto& mm = g_fxo->get<usbd_memory_manager>();
+	std::lock_guard lock(mm.mutex);
+
+	if (!mm.allocations.contains(addr))
+		return CELL_EINVAL;
+
+	// Mapping is a no-op (see sys_usbd_map_shared_memory), the memory stays owned by its allocator
+	return CELL_OK;
+}
+
+// lv2 syscall 569 (0x239), used by cellUsbdAllocateSharedMemory
+error_code sys_usbd_allocate_shared_memory(ppu_thread& ppu, u32 handle, vm::ptr<u32> id, vm::ptr<u32> addr, u32 size)
+{
+	ppu.state += cpu_flag::wait;
+
+	sys_usbd.warning("sys_usbd_allocate_shared_memory(handle=0x%x, id=*0x%x, addr=*0x%x, size=0x%x)", handle, id, addr, size);
+
+	if (!g_fxo->get<named_thread<usb_handler_thread>>().is_init)
+		return CELL_EINVAL;
+
+	auto& mm = g_fxo->get<usbd_memory_manager>();
+	std::lock_guard lock(mm.mutex);
+
+	const u32 alloc_addr = mm.allocate(size);
+
+	if (!alloc_addr)
+		return CELL_ENOMEM;
+
+	const u32 shared_id = mm.next_shared_id++;
+	mm.shared.emplace(shared_id, alloc_addr);
+
+	sys_usbd.notice("sys_usbd_allocate_shared_memory(): Allocated 0x%x (id=0x%x, size=0x%x)", alloc_addr, shared_id, size);
+
+	ppu.check_state();
+	*id = shared_id;
+	*addr = alloc_addr;
 	return CELL_OK;
 }
 
