@@ -831,6 +831,9 @@
     <ClCompile Include="Emu\Cell\Modules\sys_lv2dbg.cpp">
       <Filter>Emu\Cell\Modules</Filter>
     </ClCompile>
+    <ClCompile Include="Emu\Cell\Modules\vshtask.cpp">
+      <Filter>Emu\Cell\Modules</Filter>
+    </ClCompile>
     <ClCompile Include="Emu\Cell\Modules\sys_lwcond_.cpp">
       <Filter>Emu\Cell\Modules</Filter>
     </ClCompile>

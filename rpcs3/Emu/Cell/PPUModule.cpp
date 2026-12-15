@@ -359,6 +359,7 @@ static void ppu_initialize_modules(ppu_linkage_info* link, utils::serial* ar = n
 		&ppu_module_manager::sysPrxForUser,
 		&ppu_module_manager::sys_libc,
 		&ppu_module_manager::sys_lv2dbg,
+		&ppu_module_manager::vshtask,
 		&ppu_module_manager::static_hle,
 		&ppu_module_manager::hle_patches,
 	};

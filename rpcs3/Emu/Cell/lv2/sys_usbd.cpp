@@ -1880,7 +1880,7 @@ error_code sys_usbd_allocate_shared_memory(ppu_thread& ppu, u32 handle, vm::ptr<
 		return CELL_EINVAL;
 
 	auto& mm = g_fxo->get<usbd_memory_manager>();
-	std::lock_guard lock(mm.mutex);
+	std::unique_lock lock(mm.mutex);
 
 	const u32 alloc_addr = mm.allocate(size);
 
@@ -1892,9 +1892,16 @@ error_code sys_usbd_allocate_shared_memory(ppu_thread& ppu, u32 handle, vm::ptr<
 
 	sys_usbd.notice("sys_usbd_allocate_shared_memory(): Allocated 0x%x (id=0x%x, size=0x%x)", alloc_addr, shared_id, size);
 
+	lock.unlock();
+
 	ppu.check_state();
 	*id = shared_id;
 	*addr = alloc_addr;
+
+	// The shared memory is meant to be mapped by a VSH background module (e.g. PlayTV's vegas-rec.sprx), host it in this process
+	extern void vsh_start_background_module(ppu_thread& ppu);
+	vsh_start_background_module(ppu);
+
 	return CELL_OK;
 }
 
