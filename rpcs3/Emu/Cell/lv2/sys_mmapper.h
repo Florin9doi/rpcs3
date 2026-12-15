@@ -42,7 +42,7 @@ struct lv2_memory : lv2_obj
 	void release_memory();
 
 	CellError on_id_create();
-	CellError on_id_create(u64 requested_size, u32 requested_align, const shared_ptr<lv2_memory>& created);
+	CellError on_id_create(u64 requested_size, u32 requested_align, const shared_ptr<lv2_memory>& created, bool other_process = false);
 };
 
 enum : u64

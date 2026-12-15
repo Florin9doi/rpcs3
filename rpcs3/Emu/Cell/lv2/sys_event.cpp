@@ -723,6 +723,17 @@ error_code sys_event_port_connect_ipc(ppu_thread& ppu, u32 eport_id, u64 ipc_key
 
 	auto queue = lv2_event_queue::find(ipc_key);
 
+	if (!queue)
+	{
+		// The queue may belong to a VSH background module of the title (e.g. torne's PvrRecSvr.sprx), start it
+		extern bool vsh_start_background_module_for_ipc(ppu_thread& ppu, u64 ipc_key);
+
+		if (vsh_start_background_module_for_ipc(ppu, ipc_key))
+		{
+			queue = lv2_event_queue::find(ipc_key);
+		}
+	}
+
 	std::lock_guard lock(id_manager::g_mutex);
 
 	const auto port = idm::check_unlocked<lv2_obj, lv2_event_port>(eport_id);

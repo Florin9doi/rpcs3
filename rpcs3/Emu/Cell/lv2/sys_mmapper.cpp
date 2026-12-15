@@ -95,14 +95,15 @@ CellError lv2_memory::on_id_create()
 	return {};
 }
 
-CellError lv2_memory::on_id_create(u64 requested_size, u32 requested_align, const shared_ptr<lv2_memory>& created)
+CellError lv2_memory::on_id_create(u64 requested_size, u32 requested_align, const shared_ptr<lv2_memory>& created, bool other_process)
 {
 	if (this != created.get() && (size != requested_size || align != requested_align))
 	{
 		return CELL_EPERM;
 	}
 
-	if (exists > (system_handle ? 1u : 0u))
+	// A process can only hold one handle of shared memory (other_process: the caller emulates another process, see vshtask.cpp)
+	if (!other_process && exists > (system_handle ? 1u : 0u))
 	{
 		return CELL_EEXIST;
 	}
@@ -186,7 +187,7 @@ void page_fault_notification_entries::save(utils::serial& ar)
 }
 
 template <bool exclusive = false>
-error_code create_lv2_shm(bool pshared, u64 ipc_key, u64 size, u32 align, u64 flags, lv2_memory_container* ct)
+error_code create_lv2_shm(bool pshared, u64 ipc_key, u64 size, u32 align, u64 flags, lv2_memory_container* ct, bool other_process = false)
 {
 	const u32 _pshared = pshared ? SYS_SYNC_PROCESS_SHARED : SYS_SYNC_NOT_PROCESS_SHARED;
 	const s32 create_mode = exclusive || (flags & 0xc000) == 0xc000 ? SYS_SYNC_NEWLY_CREATED
@@ -202,7 +203,7 @@ error_code create_lv2_shm(bool pshared, u64 ipc_key, u64 size, u32 align, u64 fl
 	{
 		created = make_shared<lv2_memory>(static_cast<u32>(size), align, flags, ipc_key, pshared, ct);
 		return created;
-	}, false, size, align, created);
+	}, false, size, align, created, other_process);
 }
 
 error_code sys_mmapper_allocate_address(ppu_thread& ppu, u64 size, u64 flags, u64 alignment, vm::ptr<u32> alloc_addr)
@@ -337,7 +338,11 @@ error_code sys_mmapper_allocate_shared_memory(ppu_thread& ppu, u64 ipc_key, u64 
 	// Get "default" memory container
 	auto& dct = g_fxo->get<lv2_memory_container>();
 
-	if (auto error = create_lv2_shm(ipc_key != SYS_MMAPPER_NO_SHM_KEY, ipc_key, size, flags & SYS_MEMORY_PAGE_SIZE_64K ? 0x10000 : 0x100000, flags, &dct))
+	// VSH background modules hosted in the game process (see vshtask.cpp) share memory with the game as another process
+	extern bool vsh_is_background_module_caller(ppu_thread& ppu);
+	const bool other_process = ipc_key != SYS_MMAPPER_NO_SHM_KEY && vsh_is_background_module_caller(ppu);
+
+	if (auto error = create_lv2_shm(ipc_key != SYS_MMAPPER_NO_SHM_KEY, ipc_key, size, flags & SYS_MEMORY_PAGE_SIZE_64K ? 0x10000 : 0x100000, flags, &dct, other_process))
 	{
 		return error;
 	}
