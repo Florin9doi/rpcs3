@@ -505,6 +505,7 @@
     <ClCompile Include="Emu\Cell\Modules\sys_io_.cpp" />
     <ClCompile Include="Emu\Cell\Modules\sys_libc.cpp" />
     <ClCompile Include="Emu\Cell\Modules\sys_lv2dbg.cpp" />
+    <ClCompile Include="Emu\Cell\Modules\vshtask.cpp" />
     <ClCompile Include="Emu\Cell\Modules\sys_lwcond_.cpp" />
     <ClCompile Include="Emu\Cell\Modules\sys_lwmutex_.cpp" />
     <ClCompile Include="Emu\Cell\Modules\sys_mempool.cpp" />
