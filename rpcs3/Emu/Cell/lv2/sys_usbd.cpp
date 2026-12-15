@@ -34,6 +34,7 @@
 #include "Emu/Io/TopShotElite.h"
 #include "Emu/Io/TopShotFearmaster.h"
 #include "Emu/Io/Turntable.h"
+#include "Emu/Io/PlayTV.h"
 #include "Emu/Io/turntable_config.h"
 #include "Emu/Io/RB3MidiKeyboard.h"
 #include "Emu/Io/RB3MidiGuitar.h"
@@ -259,7 +260,7 @@ private:
 		{0x20D6, 0xCB17, 0xCB17, "uDraw GameTablet", nullptr, nullptr},
 
 		// TV Tuners
-		{0x1415, 0x0003, 0x0003, "PlayTV SCEH-0036", nullptr, nullptr},
+		{0x1415, 0x0003, 0x0003, "PlayTV SCEH-0036", &usb_device_playtv::get_num_emu_devices, &usb_device_playtv::make_instance},
 		// {0x054c, 0x04b2, 0x04b2, "Torne CECH-ZD1 J", nullptr, nullptr},
 
 		// PSP Devices

@@ -470,6 +470,8 @@ target_sources(rpcs3_emu PRIVATE
     Io/SkylanderPortalIPC.cpp
     Io/TopShotElite.cpp
     Io/TopShotFearmaster.cpp
+    Io/PlayTV.cpp
+    Io/playtv_broadcast.cpp
     Io/Turntable.cpp
     Io/usb_device.cpp
     Io/usb_microphone.cpp
