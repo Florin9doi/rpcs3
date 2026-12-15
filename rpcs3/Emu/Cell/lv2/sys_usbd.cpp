@@ -1345,7 +1345,8 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 	{
 		{"cellUsbPspcm", {0x054C, 0x01CB, 0x01CB}},
 		{"guncon3", {0x0B9A, 0x0800, 0x0800}},
-		{"PS3A-USJ", {0x0B9A, 0x0900, 0x0910}}
+		{"PS3A-USJ", {0x0B9A, 0x0900, 0x0910}},
+		{"Vegas USB Device", {0x1415, 0x0003, 0x0003}}, // PlayTV tuner (SCEH-0036), registered by vegas-rec.sprx
 	};
 
 	if (const auto iterator = predefined_ldds.find(product); iterator != predefined_ldds.end())
