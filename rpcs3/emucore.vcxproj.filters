@@ -190,6 +190,9 @@
     <Filter Include="Emu\Io\PsMove">
       <UniqueIdentifier>{840c7baa-7d6c-4d5f-b0bf-4d604d9bd188}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Emu\Io\PlayTV">
+      <UniqueIdentifier>{3f8a2c6e-5b1d-4e7a-9c0f-7d2b8e4a1c59}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Emu\Io\Turntable">
       <UniqueIdentifier>{c817ce44-1af8-493d-ad69-2030580ac3db}</UniqueIdentifier>
     </Filter>
@@ -1649,6 +1652,12 @@
     </ClCompile>
     <ClCompile Include="Emu\Io\ps_move_data.cpp">
       <Filter>Emu\Io\PsMove</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\PlayTV.cpp">
+      <Filter>Emu\Io\PlayTV</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\playtv_broadcast.cpp">
+      <Filter>Emu\Io\PlayTV</Filter>
     </ClCompile>
     <ClCompile Include="Emu\Io\Turntable.cpp">
       <Filter>Emu\Io\Turntable</Filter>
@@ -3275,6 +3284,12 @@
     </ClInclude>
     <ClInclude Include="Emu\Io\turntable_config.h">
       <Filter>Emu\Io\Turntable</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\PlayTV.h">
+      <Filter>Emu\Io\PlayTV</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\playtv_broadcast.h">
+      <Filter>Emu\Io\PlayTV</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\Turntable.h">
       <Filter>Emu\Io\Turntable</Filter>
