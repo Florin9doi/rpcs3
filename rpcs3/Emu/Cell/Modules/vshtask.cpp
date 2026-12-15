@@ -8,6 +8,9 @@
 
 LOG_CHANNEL(vshtask);
 
+extern atomic_t<bool> libusbd_active;
+extern u32 ppu_get_exported_func_addr(u32 fnid, const std::string& module_name);
+
 // vshtask is a VSH library, used by modules that the VSH loads into its own process.
 // Since RPCS3 doesn't run the VSH alongside games, some of these modules are hosted in the game process instead.
 
@@ -49,6 +52,8 @@ namespace
 		std::string_view paths[2]; // Relative to USRDIR, by order of preference
 		vsh_background_trigger trigger;
 		u64 ipc_key; // IPC event queue created by the module
+		bool needs_usbd = false; // The module uses libusbd, which the game doesn't load itself
+		s8 start_mode = -1;      // First byte of the module arguments, or -1 to pass the title id
 	};
 
 	// Background modules that the VSH loads for specific titles (see game_ext_plugin.sprx)
@@ -62,7 +67,7 @@ namespace
 		{ "BCET00001", { "vegas-rec.sprx" }, vsh_background_trigger::usbd_shared_memory, 0x8006050000000001 },
 
 		// torne: recording server (PvrRecSvr.sprx, "rec_module"), the game ships it in v320/ and may copy it to USRDIR
-		{ "BCJB95006", { "PvrRecSvr.sprx", "v320/PvrRecSvr.sprx" }, vsh_background_trigger::ipc_connect, 0x11110005 },
+		{ "BCJB95006", { "PvrRecSvr.sprx", "v320/PvrRecSvr.sprx" }, vsh_background_trigger::ipc_connect, 0x11110005, true, 1 },
 	};
 
 	struct vsh_background_module_state
@@ -82,6 +87,83 @@ namespace
 		}
 
 		return nullptr;
+	}
+
+	// Call a guest function from a syscall, preserving the register context of the caller
+	template <typename F, typename... Args>
+	auto call_guest(ppu_thread& ppu, u32 func, Args... args)
+	{
+		ppu.check_state();
+
+		const auto saved_gpr = std::to_array(ppu.gpr);
+		const auto saved_fpr = std::to_array(ppu.fpr);
+		const auto saved_vr = std::to_array(ppu.vr);
+		const auto saved_cr = ppu.cr;
+		const auto saved_ctr = ppu.ctr;
+		const auto saved_xer = ppu.xer;
+
+		const auto result = vm::ptr<F>(vm::cast(func))(ppu, args...);
+
+		std::copy(saved_gpr.begin(), saved_gpr.end(), ppu.gpr);
+		std::copy(saved_fpr.begin(), saved_fpr.end(), ppu.fpr);
+		std::copy(saved_vr.begin(), saved_vr.end(), ppu.vr);
+		ppu.cr = saved_cr;
+		ppu.ctr = saved_ctr;
+		ppu.xer = saved_xer;
+
+		// Back in the syscall
+		ppu.state += cpu_flag::wait;
+		return result;
+	}
+
+	// Load and start a PRX on the calling thread, as liblv2.sprx's sys_prx_load_module and sys_prx_start_module would
+	bool load_and_start_prx(ppu_thread& ppu, const std::string& path, u32 argc, u32 argp, bool background_module = false)
+	{
+		error_code id{};
+		{
+			const vm::var<char[]> _path = vm::make_str(path);
+			id = _sys_prx_load_module(ppu, _path, 0, vm::null);
+		}
+
+		if (static_cast<s32>(id) < 0)
+		{
+			vshtask.error("Failed to load %s: %s", path, id);
+			return false;
+		}
+
+		// Record the code segment of a background module before module_start runs (see vsh_is_background_module_caller)
+		if (const auto prx = idm::get_unlocked<lv2_obj, lv2_prx>(static_cast<s32>(id)); background_module && prx && !prx->segs.empty())
+		{
+			g_fxo->get<vsh_background_module_state>().code_range = u64{prx->segs[0].addr} << 32 | prx->segs[0].size;
+		}
+
+		const vm::var<sys_prx_start_stop_module_option_t> opt;
+		opt->size = sizeof(sys_prx_start_stop_module_option_t);
+		opt->cmd = 1;
+
+		if (error_code res = _sys_prx_start_module(ppu, id, 0, opt))
+		{
+			vshtask.error("Failed to start %s: %s", path, res);
+			return false;
+		}
+
+		s32 result = 0;
+
+		if (const u64 entry = opt->entry.addr(); entry != umax)
+		{
+			result = call_guest<s32(u32, vm::ptr<void>)>(ppu, static_cast<u32>(entry), argc, vm::cast(argp));
+		}
+
+		opt->cmd = 2;
+		opt->res = static_cast<u32>(result);
+
+		if (error_code res = _sys_prx_start_module(ppu, id, 0, opt))
+		{
+			vshtask.error("%s did not stay resident: %s", path, res);
+			return false;
+		}
+
+		return true;
 	}
 
 	// Load and start a VSH background module on the calling thread
@@ -116,76 +198,47 @@ namespace
 			return false;
 		}
 
+		// The VSH has libusbd loaded, the game may not (only the module uses it)
+		if (mod.needs_usbd && !libusbd_active)
+		{
+			if (!load_and_start_prx(ppu, "/dev_flash/sys/external/libusbd.sprx", 0, 0))
+			{
+				return false;
+			}
+
+			// The VSH also initialized it
+			if (const u32 init = ppu_get_exported_func_addr(0xd0e766fe, "cellUsbd")) // cellUsbdInit
+			{
+				if (const s32 res = call_guest<s32()>(ppu, init); res < 0)
+				{
+					vshtask.error("cellUsbdInit() failed: 0x%x", res);
+					return false;
+				}
+			}
+		}
+
 		vshtask.notice("Loading VSH background module: %s", path);
 
-		error_code id{};
-		{
-			const vm::var<char[]> _path = vm::make_str(path);
-			id = _sys_prx_load_module(ppu, _path, 0, vm::null);
-		}
-
-		if (static_cast<s32>(id) < 0)
-		{
-			vshtask.error("Failed to load VSH background module %s: %s", path, id);
-			return false;
-		}
-
-		if (const auto prx = idm::get_unlocked<lv2_obj, lv2_prx>(static_cast<s32>(id)); prx && !prx->segs.empty())
-		{
-			g_fxo->get<vsh_background_module_state>().code_range = u64{prx->segs[0].addr} << 32 | prx->segs[0].size;
-		}
-
-		// Module arguments: title id, followed by fields filled by the module for the VSH
+		// Module arguments: title id or mode, followed by fields filled by the module for the VSH
 		const u32 argp = vm::alloc(0x100, vm::main);
 		ensure(argp);
 		std::memset(vm::base(argp), 0, 0x100);
-		std::memcpy(vm::base(argp), title_id.data(), std::min<usz>(title_id.size(), 15));
 
-		// Emulate the start sequence of liblv2.sprx (sys_prx_start_module)
-		const vm::var<sys_prx_start_stop_module_option_t> opt;
-		opt->size = sizeof(sys_prx_start_stop_module_option_t);
-		opt->cmd = 1;
-
-		if (error_code res = _sys_prx_start_module(ppu, id, 0, opt))
+		if (mod.start_mode >= 0)
 		{
-			vshtask.error("Failed to start VSH background module %s: %s", path, res);
+			*vm::_ptr<s8>(argp) = mod.start_mode;
+		}
+		else
+		{
+			std::memcpy(vm::base(argp), title_id.data(), std::min<usz>(title_id.size(), 15));
+		}
+
+		if (!load_and_start_prx(ppu, path, 0x28, argp, true))
+		{
 			return false;
 		}
 
-		s32 result = 0;
-
-		if (const u64 entry = opt->entry.addr(); entry != umax)
-		{
-			ppu.check_state();
-
-			// Preserve the register context of the caller (this is called from syscalls)
-			const auto saved_gpr = std::to_array(ppu.gpr);
-			const auto saved_fpr = std::to_array(ppu.fpr);
-			const auto saved_vr = std::to_array(ppu.vr);
-			const auto saved_cr = ppu.cr;
-			const auto saved_ctr = ppu.ctr;
-			const auto saved_xer = ppu.xer;
-
-			result = vm::ptr<s32(u32, vm::ptr<void>)>(vm::cast(entry))(ppu, 0x28, vm::cast(argp));
-
-			std::copy(saved_gpr.begin(), saved_gpr.end(), ppu.gpr);
-			std::copy(saved_fpr.begin(), saved_fpr.end(), ppu.fpr);
-			std::copy(saved_vr.begin(), saved_vr.end(), ppu.vr);
-			ppu.cr = saved_cr;
-			ppu.ctr = saved_ctr;
-			ppu.xer = saved_xer;
-		}
-
-		opt->cmd = 2;
-		opt->res = static_cast<u32>(result);
-
-		if (error_code res = _sys_prx_start_module(ppu, id, 0, opt))
-		{
-			vshtask.error("VSH background module %s did not stay resident: %s", path, res);
-			return false;
-		}
-
-		vshtask.success("Started VSH background module: %s (id=0x%x)", path, static_cast<s32>(id));
+		vshtask.success("Started VSH background module: %s", path);
 		return true;
 	}
 }
