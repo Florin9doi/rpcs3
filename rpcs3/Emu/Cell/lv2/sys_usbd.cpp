@@ -261,7 +261,7 @@ private:
 
 		// TV Tuners
 		{0x1415, 0x0003, 0x0003, "PlayTV SCEH-0036", &usb_device_playtv::get_num_emu_devices, &usb_device_playtv::make_instance},
-		// {0x054c, 0x04b2, 0x04b2, "Torne CECH-ZD1 J", nullptr, nullptr},
+		{0x054c, 0x04b2, 0x04b2, "Torne CECH-ZD1 J", nullptr, nullptr},
 
 		// PSP Devices
 		{0x054C, 0x01C8, 0x01C8, "PSP Type A", nullptr, nullptr},
@@ -1348,6 +1348,7 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 		{"guncon3", {0x0B9A, 0x0800, 0x0800}},
 		{"PS3A-USJ", {0x0B9A, 0x0900, 0x0910}},
 		{"Vegas USB Device", {0x1415, 0x0003, 0x0003}}, // PlayTV tuner (SCEH-0036), registered by vegas-rec.sprx
+		{"MB86H4x", {0x054c, 0x04b2, 0x04b2}},          // torne tuner (CECH-ZD1), registered by PvrRecSvr.sprx
 	};
 
 	if (const auto iterator = predefined_ldds.find(product); iterator != predefined_ldds.end())
