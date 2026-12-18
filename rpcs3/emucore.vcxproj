@@ -107,6 +107,9 @@
     <ClCompile Include="Emu\Io\TopShotFearmaster.cpp" />
     <ClCompile Include="Emu\Io\PlayTV.cpp" />
     <ClCompile Include="Emu\Io\playtv_broadcast.cpp" />
+    <ClCompile Include="Emu\Io\Torne.cpp" />
+    <ClCompile Include="Emu\Io\torne_broadcast.cpp" />
+    <ClCompile Include="Emu\Io\tv_broadcast.cpp" />
     <ClCompile Include="Emu\Io\Turntable.cpp" />
     <ClCompile Include="Emu\Io\LogitechG27.cpp" />
     <ClCompile Include="Emu\Io\LogitechG27Config.cpp" />
@@ -702,6 +705,9 @@
     <ClInclude Include="Emu\Io\topshotfearmaster_config.h" />
     <ClInclude Include="Emu\Io\PlayTV.h" />
     <ClInclude Include="Emu\Io\playtv_broadcast.h" />
+    <ClInclude Include="Emu\Io\Torne.h" />
+    <ClInclude Include="Emu\Io\torne_broadcast.h" />
+    <ClInclude Include="Emu\Io\tv_broadcast.h" />
     <ClInclude Include="Emu\Io\Turntable.h" />
     <ClInclude Include="Emu\Io\turntable_config.h" />
     <ClInclude Include="Emu\Io\mifare_types.h" />

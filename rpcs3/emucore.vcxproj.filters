@@ -193,6 +193,9 @@
     <Filter Include="Emu\Io\PlayTV">
       <UniqueIdentifier>{3f8a2c6e-5b1d-4e7a-9c0f-7d2b8e4a1c59}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Emu\Io\Torne">
+      <UniqueIdentifier>{b1a6d8eb-4810-498e-bad4-3bd3742d805a}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Emu\Io\Turntable">
       <UniqueIdentifier>{c817ce44-1af8-493d-ad69-2030580ac3db}</UniqueIdentifier>
     </Filter>
@@ -1658,6 +1661,15 @@
     </ClCompile>
     <ClCompile Include="Emu\Io\playtv_broadcast.cpp">
       <Filter>Emu\Io\PlayTV</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\Torne.cpp">
+      <Filter>Emu\Io\Torne</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\torne_broadcast.cpp">
+      <Filter>Emu\Io\Torne</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\tv_broadcast.cpp">
+      <Filter>Emu\Io</Filter>
     </ClCompile>
     <ClCompile Include="Emu\Io\Turntable.cpp">
       <Filter>Emu\Io\Turntable</Filter>
@@ -3290,6 +3302,15 @@
     </ClInclude>
     <ClInclude Include="Emu\Io\playtv_broadcast.h">
       <Filter>Emu\Io\PlayTV</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\Torne.h">
+      <Filter>Emu\Io\Torne</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\torne_broadcast.h">
+      <Filter>Emu\Io\Torne</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\tv_broadcast.h">
+      <Filter>Emu\Io</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\Turntable.h">
       <Filter>Emu\Io\Turntable</Filter>
