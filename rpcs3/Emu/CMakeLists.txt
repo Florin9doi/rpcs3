@@ -472,6 +472,9 @@ target_sources(rpcs3_emu PRIVATE
     Io/TopShotFearmaster.cpp
     Io/PlayTV.cpp
     Io/playtv_broadcast.cpp
+    Io/Torne.cpp
+    Io/torne_broadcast.cpp
+    Io/tv_broadcast.cpp
     Io/Turntable.cpp
     Io/usb_device.cpp
     Io/usb_microphone.cpp
