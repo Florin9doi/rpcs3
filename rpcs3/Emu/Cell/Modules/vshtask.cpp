@@ -220,6 +220,8 @@ namespace
 		vshtask.notice("Loading VSH background module: %s", path);
 
 		// Module arguments: title id or mode, followed by fields filled by the module for the VSH
+		// (the calling syscall may already have left the wait state to write its results, allocating needs it)
+		ppu.state += cpu_flag::wait;
 		const u32 argp = vm::alloc(0x100, vm::main);
 		ensure(argp);
 		std::memset(vm::base(argp), 0, 0x100);
