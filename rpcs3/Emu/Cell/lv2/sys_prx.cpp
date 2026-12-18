@@ -126,7 +126,7 @@ extern const std::map<std::string_view, int> g_prx_list
 	{ "libsysutil_bgdl.sprx", 1 },
 	{ "libsysutil_cross_controller.sprx", 1 },
 	{ "libsysutil_dec_psnvideo.sprx", 1 },
-	{ "libsysutil_dtcp_ip.sprx", 1 },
+	{ "libsysutil_dtcp_ip.sprx", 0 },
 	{ "libsysutil_game.sprx", 1 },
 	{ "libsysutil_game_exec.sprx", 1 },
 	{ "libsysutil_imejp.sprx", 1 },
