@@ -218,7 +218,27 @@ u32 usb_device_passthrough::get_configuration(u8* buf)
 bool usb_device_passthrough::set_configuration(u8 cfg_num)
 {
 	usb_device::set_configuration(cfg_num);
-	return (libusb_set_configuration(lusb_handle, cfg_num) == LIBUSB_SUCCESS);
+
+	// The OS refuses to change (or reset) the configuration while interfaces are claimed, set_interface() claims them again
+	if (libusb_config_descriptor* config = nullptr; libusb_get_active_config_descriptor(lusb_device, &config) == LIBUSB_SUCCESS)
+	{
+		for (u8 i = 0; i < config->bNumInterfaces; i++)
+		{
+			libusb_release_interface(lusb_handle, i);
+		}
+
+		libusb_free_config_descriptor(config);
+	}
+
+	const int res = libusb_set_configuration(lusb_handle, cfg_num);
+
+	if (res != LIBUSB_SUCCESS)
+	{
+		sys_usbd.error("Failed to set configuration %d: %d(%s)", cfg_num, res, libusb_error_name(res));
+	}
+
+	m_configuration_set = res == LIBUSB_SUCCESS;
+	return m_configuration_set;
 };
 
 bool usb_device_passthrough::set_interface(u8 int_num, u8 alt_num)
@@ -229,6 +249,16 @@ bool usb_device_passthrough::set_interface(u8 int_num, u8 alt_num)
 
 void usb_device_passthrough::control_transfer(u8 bmRequestType, u8 bRequest, u16 wValue, u16 wIndex, [[maybe_unused]] u16 wLength, u32 buf_size, u8* buf, UsbTransfer* transfer)
 {
+	// libusb already sent it (set_configuration), some devices restart their firmware when they receive it
+	if (bmRequestType == (LIBUSB_ENDPOINT_OUT | LIBUSB_REQUEST_TYPE_STANDARD | LIBUSB_RECIPIENT_DEVICE) && bRequest == LIBUSB_REQUEST_SET_CONFIGURATION && std::exchange(m_configuration_set, false))
+	{
+		transfer->fake = true;
+		transfer->expected_count = 0;
+		transfer->expected_result = HC_CC_NOERR;
+		transfer->expected_time = get_timestamp();
+		return;
+	}
+
 	if (transfer->setup_buf.size() < buf_size + LIBUSB_CONTROL_SETUP_SIZE)
 		transfer->setup_buf.resize(buf_size + LIBUSB_CONTROL_SETUP_SIZE);
 

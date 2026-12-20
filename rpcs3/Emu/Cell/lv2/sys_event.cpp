@@ -815,6 +815,48 @@ error_code sys_event_port_send(u32 eport_id, u64 data1, u64 data2, u64 data3)
 		{
 			const u64 source = port.name ? port.name : (u64{process_getpid() + 0u} << 32) | u64{eport_id};
 
+			// TEMP torne IPC trace
+			if ((port.queue->key >> 16) == 0x1111)
+			{
+				std::string shm;
+				// Game SI collector (0x5068 bytes): +0x1018 handler OPD 0x801760 (NIT), +0x2028 0x801750 (SDT)
+				static std::vector<u32> colls;
+				static u64 last_scan = 0;
+				if (colls.empty() && get_system_time() - last_scan > 500'000)
+				{
+					last_scan = get_system_time();
+					for (u32 base : {0x10000u, 0x30000000u, 0xd0000000u})
+					for (u32 page = base; page < base + 0x10000000; page += 0x1000)
+					{
+						if (!vm::check_addr(page, vm::page_readable, 0x1000)) continue;
+						const be_t<u32>* w = vm::_ptr<be_t<u32>>(page);
+						for (u32 k = 0; k < 0x400; k++)
+						{
+							const u32 x = page + k * 4;
+							if (w[k] == 0x801760u && x >= 0x1018 && vm::check_addr(x + 0x1010, vm::page_readable, 4) && vm::read32(x + 0x1010) == 0x801750u)
+							{
+								colls.push_back(x - 0x1018);
+							}
+						}
+					}
+				}
+				for (u32 coll : colls)
+				{
+					if (!vm::check_addr(coll, vm::page_readable, 0x5068)) continue;
+					fmt::append(shm, "coll=%x sdt=%x nit=%x x8=%x mode=%x cb=%x ", coll, vm::read32(coll), vm::read32(coll + 4), vm::read32(coll + 8), vm::read32(coll + 0xc), vm::read32(coll + 0x5060));
+					for (u32 f : {0x10u, 0x1020u, 0x2030u, 0x3040u, 0x4050u})
+					{
+						fmt::append(shm, "[pid %x len %x st %x cc %x] ", vm::read16(coll + f + 0x1006), vm::read32(coll + f + 0x1000), vm::read8(coll + f + 0x1004), vm::read8(coll + f + 0x1005));
+					}
+				}
+				// PvrRecSvr's component states (data segment at 0x15d0000, array at +0x15c8)
+				if (vm::check_addr(0x15d15c8, vm::page_readable, 0x40))
+				{
+					shm.insert(0, fmt::format("comps=%x,%x,%x,%x,%x,%x ", vm::read32(0x15d15cc), vm::read32(0x15d15d4), vm::read32(0x15d15dc), vm::read32(0x15d15e4), vm::read32(0x15d15ec), vm::read32(0x15d15f4)));
+				}
+				sys_event.warning("TORNE IPC send to key 0x%llx: source=0x%llx data1=0x%llx data2=0x%llx data3=0x%llx shm=%s", port.queue->key, source, data1, data2, data3, shm);
+			}
+
 			return port.queue->send(source, data1, data2, data3, &notified_thread, ppu && port.queue->type == SYS_PPU_QUEUE ? &port : nullptr);
 		}
 

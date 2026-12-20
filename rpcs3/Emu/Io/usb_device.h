@@ -286,6 +286,8 @@ protected:
 
 private:
 	void patch_descriptors();
+
+	bool m_configuration_set = false; // set_configuration() reset the device, its SET_CONFIGURATION request is already done
 };
 
 class usb_device_emulated : public usb_device

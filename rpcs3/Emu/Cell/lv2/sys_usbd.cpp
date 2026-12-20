@@ -310,6 +310,40 @@ private:
 #endif
 };
 
+// Debug aid: with RPCS3_USB_CAPTURE set to a file path, every completed passthrough transfer is appended to it.
+// Header "RUSBCAP1", then per transfer: u64 time (us), u8 type, u8 endpoint, u8 status, u8 0, u32 length, u32 actual_length,
+// u32 data size, data (control: setup + data stage, OUT: all of it, IN: what was received). Little endian.
+static void capture_transfer(const libusb_transfer* transfer)
+{
+	static std::FILE* file = []() -> std::FILE*
+	{
+		const char* path = std::getenv("RPCS3_USB_CAPTURE");
+		std::FILE* f = path ? std::fopen(path, "wb") : nullptr;
+		if (f)
+			std::fwrite("RUSBCAP1", 1, 8, f);
+		return f;
+	}();
+
+	if (!file)
+		return;
+
+	const bool in = transfer->endpoint & LIBUSB_ENDPOINT_IN;
+	u32 size = in ? transfer->actual_length : transfer->length;
+	if (transfer->type == LIBUSB_TRANSFER_TYPE_CONTROL)
+		size = LIBUSB_CONTROL_SETUP_SIZE + (in ? transfer->actual_length : transfer->length - LIBUSB_CONTROL_SETUP_SIZE);
+	else if (transfer->type == LIBUSB_TRANSFER_TYPE_ISOCHRONOUS)
+		size = transfer->length;
+
+	const u64 time = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	const u8 info[4] = {transfer->type, transfer->endpoint, static_cast<u8>(transfer->status), 0};
+	const u32 lengths[3] = {static_cast<u32>(transfer->length), static_cast<u32>(transfer->actual_length), size};
+	std::fwrite(&time, 8, 1, file);
+	std::fwrite(info, 1, 4, file);
+	std::fwrite(lengths, 4, 3, file);
+	std::fwrite(transfer->buffer, 1, size, file);
+	std::fflush(file);
+}
+
 void LIBUSB_CALL callback_transfer(struct libusb_transfer* transfer)
 {
 	auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
@@ -735,6 +769,20 @@ void usb_handler_thread::transfer_complete(struct libusb_transfer* transfer)
 	std::lock_guard lock_tf(mutex_transfers);
 
 	UsbTransfer* usbd_transfer = static_cast<UsbTransfer*>(transfer->user_data);
+
+	// TEMP: with RPCS3_TORNE_FAKE_BCAS set, report torne's B-CAS card as ready (state 3 in bits 15:12 of reg 0x0800:0x22ac)
+	if (static const bool fake_bcas = std::getenv("RPCS3_TORNE_FAKE_BCAS"); fake_bcas && transfer->type == LIBUSB_TRANSFER_TYPE_CONTROL && transfer->actual_length == 2)
+	{
+		u8* setup = transfer->buffer;
+		if (setup[0] == 0xc0 && setup[1] == 0xbc && setup[2] == 0x00 && setup[3] == 0x08 && setup[4] == 0xac && setup[5] == 0x22 && ((setup[8] >> 4) == 5 || (setup[8] >> 4) == 0))
+		{
+			sys_usbd.warning("Torne: B-CAS state 0x%02x%02x reported as 0x3000", setup[8], setup[9]);
+			setup[8] = 0x30;
+			setup[9] = 0x00;
+		}
+	}
+
+	capture_transfer(transfer);
 
 	if (transfer->status != 0)
 	{
