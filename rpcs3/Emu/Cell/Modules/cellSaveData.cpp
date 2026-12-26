@@ -1785,11 +1785,11 @@ static NEVER_INLINE error_code savedata_op(ppu_thread& ppu, u32 operation, u32 v
 			psf::assign(psf, "ACCOUNT_ID", psf::array(16, "0000000000000000")); // ???
 			psf::assign(psf, "ATTRIBUTE", statSet->setParam->attribute.value());
 			psf::assign(psf, "CATEGORY", psf::string(4, "SD")); // ???
-			psf::assign(psf, "PARAMS", psf::string(1024, {})); // ???
-			psf::assign(psf, "PARAMS2", psf::string(12, {})); // ???
+			psf::assign(psf, "PARAMS", psf::array(1024, std::string(1024, '\0'))); // Owner info (TODO), the VSH expects this exact size
+			psf::assign(psf, "PARAMS2", psf::array(12, std::string(12, '\0'))); // ???
 			psf::assign(psf, "PARENTAL_LEVEL", statSet->setParam->parental_level.value());
 			psf::assign(psf, "DETAIL", psf::string(CELL_SAVEDATA_SYSP_DETAIL_SIZE, statSet->setParam->detail));
-			psf::assign(psf, "SAVEDATA_DIRECTORY", psf::string(CELL_SAVEDATA_DIRNAME_SIZE, save_entry.dirName));
+			psf::assign(psf, "SAVEDATA_DIRECTORY", psf::string(64, save_entry.dirName)); // The VSH expects this exact size
 			psf::assign(psf, "SAVEDATA_LIST_PARAM", psf::string(CELL_SAVEDATA_SYSP_LPARAM_SIZE, statSet->setParam->listParam));
 			psf::assign(psf, "SUB_TITLE", psf::string(CELL_SAVEDATA_SYSP_SUBTITLE_SIZE, statSet->setParam->subTitle));
 			psf::assign(psf, "TITLE", psf::string(CELL_SAVEDATA_SYSP_TITLE_SIZE, statSet->setParam->title));
