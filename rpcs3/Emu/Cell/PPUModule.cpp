@@ -767,6 +767,75 @@ extern bool ppu_register_library_lock(std::string_view libname, bool lock_lib)
 	return !lib_lock.test_and_set();
 }
 
+// Unlink the exports of a library which is about to be unloaded, its memory can be reused by other modules afterwards
+static void ppu_unlink_exports(const ppu_module<lv2_obj>& _module, ppu_linkage_info::module_data& mlink, const ppu_prx_module_info& lib)
+{
+	const auto& hle_funcs = g_fxo->get<ppu_function_manager>();
+
+	for (u32 i = 0, end = lib.num_func; i < end; i++)
+	{
+		const u32 fnid = _module.get_ref<u32>(lib.nids, i);
+		const u32 faddr = _module.get_ref<u32>(lib.addrs, i);
+
+		const auto found = mlink.functions.find(fnid);
+
+		// Ignore if it has been linked to something else (such as forced HLE functions)
+		if (!faddr || found == mlink.functions.end() || found->second.export_addr != faddr)
+		{
+			continue;
+		}
+
+		auto& flink = found->second;
+
+		// Restore the state before linkage
+		flink.export_addr = flink.static_func ? hle_funcs.func_addr(flink.static_func->index) : 0;
+
+		// Special HLE function by default (see ppu_load_imports)
+		const u32 link_addr = flink.export_addr ? flink.export_addr : hle_funcs.addr;
+
+		for (const u32 addr : flink.imports)
+		{
+			if (vm::check_addr<4>(addr) && _module.get_ref<u32>(addr) == faddr)
+			{
+				_module.get_ref<u32>(addr) = link_addr;
+			}
+		}
+
+		for (const u32 fref : flink.frefss)
+		{
+			if (vm::check_addr<4>(fref))
+			{
+				ppu_patch_refs(_module, nullptr, fref, link_addr);
+			}
+		}
+	}
+
+	for (u32 i = lib.num_func, end = lib.num_func + lib.num_var; i < end; i++)
+	{
+		const u32 vnid = _module.get_ref<u32>(lib.nids, i);
+		const u32 vaddr = _module.get_ref<u32>(lib.addrs, i);
+
+		const auto found = mlink.variables.find(vnid);
+
+		if (!vaddr || found == mlink.variables.end() || found->second.export_addr != vaddr)
+		{
+			continue;
+		}
+
+		auto& vlink = found->second;
+
+		vlink.export_addr = vlink.static_var ? vlink.static_var->addr : 0;
+
+		for (const u32 vref : vlink.imports)
+		{
+			if (vm::check_addr<4>(vref))
+			{
+				ppu_patch_refs(_module, nullptr, vref, vlink.export_addr);
+			}
+		}
+	}
+}
+
 // Load and register exports; return special exports found (nameless module)
 static auto ppu_load_exports(const ppu_module<lv2_obj>& _module, ppu_linkage_info* link, u32 exports_start, u32 exports_end, bool for_observing_callbacks = false, std::vector<u32>* funcs = nullptr, std::basic_string<char>* loaded_flags = nullptr)
 {
@@ -832,6 +901,7 @@ static auto ppu_load_exports(const ppu_module<lv2_obj>& _module, ppu_linkage_inf
 		{
 			if (::at32(*loaded_flags, unload_index))
 			{
+				ppu_unlink_exports(_module, link->modules[module_name], lib);
 				ppu_register_library_lock(module_name, false);
 			}
 
