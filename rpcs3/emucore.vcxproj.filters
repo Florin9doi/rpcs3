@@ -196,6 +196,9 @@
     <Filter Include="Emu\Io\PlayTV">
       <UniqueIdentifier>{3f8a2c6e-5b1d-4e7a-9c0f-7d2b8e4a1c59}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Emu\Io\EASportsActive">
+      <UniqueIdentifier>{5d0c7a52-6a0f-4c1e-9b8e-2f64a1c3d790}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Emu\Io\Torne">
       <UniqueIdentifier>{b1a6d8eb-4810-498e-bad4-3bd3742d805a}</UniqueIdentifier>
     </Filter>
@@ -1611,6 +1614,9 @@
     </ClCompile>
     <ClCompile Include="Emu\Io\TopShotElite.cpp">
       <Filter>Emu\Io\TopShot</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\EASportsActive.cpp">
+      <Filter>Emu\Io\EASportsActive</Filter>
     </ClCompile>
     <ClCompile Include="Emu\Io\TopShotFearmaster.cpp">
       <Filter>Emu\Io\TopShot</Filter>
@@ -3261,6 +3267,12 @@
     </ClInclude>
     <ClInclude Include="Emu\Io\topshotelite_config.h">
       <Filter>Emu\Io\TopShot</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\EASportsActive.h">
+      <Filter>Emu\Io\EASportsActive</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\easportsactive_config.h">
+      <Filter>Emu\Io\EASportsActive</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\TopShotFearmaster.h">
       <Filter>Emu\Io\TopShot</Filter>

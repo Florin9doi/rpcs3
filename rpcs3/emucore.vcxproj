@@ -106,6 +106,7 @@
     <ClCompile Include="Emu\Io\RodAndReel.cpp" />
     <ClCompile Include="Emu\Io\TopShotElite.cpp" />
     <ClCompile Include="Emu\Io\TopShotFearmaster.cpp" />
+    <ClCompile Include="Emu\Io\EASportsActive.cpp" />
     <ClCompile Include="Emu\Io\EpsonPrinter.cpp" />
     <ClCompile Include="Emu\Io\escpr_renderer.cpp" />
     <ClCompile Include="Emu\Io\CanonPrinter.cpp" />
@@ -712,6 +713,8 @@
     <ClInclude Include="Emu\Io\topshotelite_config.h" />
     <ClInclude Include="Emu\Io\TopShotFearmaster.h" />
     <ClInclude Include="Emu\Io\topshotfearmaster_config.h" />
+    <ClInclude Include="Emu\Io\EASportsActive.h" />
+    <ClInclude Include="Emu\Io\easportsactive_config.h" />
     <ClInclude Include="Emu\Io\EpsonPrinter.h" />
     <ClInclude Include="Emu\Io\escpr_renderer.h" />
     <ClInclude Include="Emu\Io\CanonPrinter.h" />

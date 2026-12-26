@@ -3100,6 +3100,12 @@ void main_window::CreateConnects()
 		dlg->show();
 	});
 
+	connect(ui->confEASportsActiveAct, &QAction::triggered, this, [this]
+	{
+		emulated_pad_settings_dialog* dlg = new emulated_pad_settings_dialog(emulated_pad_settings_dialog::pad_type::easportsactive, this);
+		dlg->show();
+	});
+
 #ifndef HAVE_SDL3
 	ui->confLogitechG27Act->setVisible(false);
 #else

@@ -30,6 +30,8 @@
 #include "Emu/Io/topshotfearmaster_config.h"
 #include "Emu/Io/Buzz.h"
 #include "Emu/Io/buzz_config.h"
+#include "Emu/Io/EASportsActive.h"
+#include "Emu/Io/easportsactive_config.h"
 #include "Emu/Io/GameTablet.h"
 #include "Emu/Io/GunCon3.h"
 #include "Emu/Io/RodAndReel.h"
@@ -71,6 +73,7 @@ cfg_guncon3 g_cfg_guncon3;
 cfg_topshotelite g_cfg_topshotelite;
 cfg_topshotfearmaster g_cfg_topshotfearmaster;
 cfg_rodandreel g_cfg_rodandreel;
+cfg_easportsactive g_cfg_easportsactive;
 
 extern atomic_t<bool> libusbd_active;
 
@@ -1241,6 +1244,21 @@ void connect_usb_controller(u8 index, input::product_type type)
 			usbh->pad_to_usb.emplace(index, std::pair(type, dev));
 
 			sys_usbd.notice("RodAndReel config=\n", g_cfg_rodandreel.to_string());
+			break;
+		}
+		case input::product_type::ea_sports_active_2:
+		{
+			if (!g_cfg_easportsactive.load())
+			{
+				sys_usbd.notice("Could not load EA SPORTS Active 2 config. Using defaults.");
+			}
+
+			sys_usbd.success("Adding emulated EA SPORTS Active 2 dongle (controller %d)", index);
+			std::shared_ptr<usb_device> dev = std::make_shared<usb_device_easportsactive>(index, usbh->get_new_location());
+			usbh->connect_usb_device(dev, true);
+			usbh->pad_to_usb.emplace(index, std::pair(type, dev));
+
+			sys_usbd.notice("EA SPORTS Active 2 config=\n%s", g_cfg_easportsactive.to_string());
 			break;
 		}
 		case input::product_type::udraw_gametablet:

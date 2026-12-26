@@ -22,6 +22,7 @@ namespace input
 		top_shot_elite,
 		top_shot_fearmaster,
 		rapala_rod_and_reel,
+		ea_sports_active_2,
 		udraw_gametablet,
 	};
 
@@ -32,6 +33,7 @@ namespace input
 		sony_cea  = 0x12BA, // Sony Computer Entertainment America
 		konami_de = 0x1CCF, // Konami Digital Entertainment
 		bda       = 0x20D6, // Bensussen Deutsch & Associates
+		ea        = 0x21A4, // Electronic Arts
 	};
 
 	enum product_id
@@ -51,6 +53,7 @@ namespace input
 		top_shot_fearmaster          = 0x04A1, // Top Shot Fearmaster Controller
 		rapala_rod_and_reel          = 0x04B0, // Rapala Rod and Reel Controller
 		guncon_3                     = 0x0800, // GunCon 3 Controller
+		ea_sports_active_2           = 0xAC27, // EA SPORTS Active 2 Dongle
 		udraw_gametablet             = 0xCB17, // uDraw GameTablet Controller
 	};
 

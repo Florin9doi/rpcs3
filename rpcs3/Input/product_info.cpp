@@ -243,6 +243,17 @@ namespace input
 		}
 	},
 	{
+		product_type::ea_sports_active_2,
+		{
+			.type = product_type::ea_sports_active_2,
+			.class_id = CELL_PAD_FAKE_TYPE_EA_SPORTS_ACTIVE_2,
+			.vendor_id = vendor_id::ea,
+			.product_id = product_id::ea_sports_active_2,
+			.pclass_profile = 0x0,
+			.capabilites = 0x0
+		}
+	},
+	{
 		product_type::udraw_gametablet,
 		{
 			.type = product_type::udraw_gametablet,

@@ -25,6 +25,7 @@ public:
 		topshotelite,
 		topshotfearmaster,
 		rodandreel,
+		easportsactive,
 	};
 
 	emulated_pad_settings_dialog(pad_type type, QWidget* parent = nullptr);

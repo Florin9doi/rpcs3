@@ -472,6 +472,7 @@ target_sources(rpcs3_emu PRIVATE
     Io/SkylanderPortalIPC.cpp
     Io/TopShotElite.cpp
     Io/TopShotFearmaster.cpp
+    Io/EASportsActive.cpp
     Io/EpsonPrinter.cpp
     Io/escpr_renderer.cpp
     Io/CanonPrinter.cpp
