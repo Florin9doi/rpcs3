@@ -19,6 +19,14 @@ struct CellSsOpenPSID
 	be_t<u64> low;
 };
 
+struct sys_ss_mc_auth_args
+{
+	be_t<u64> cmd;    // 1: create challenges, 2: verify responses
+	be_t<u64> in[3];  // 1: card IV, material and nonce, 2: card responses 1-3
+	be_t<u64> out[3]; // 1: challenges 1-3
+};
+
+error_code sys_ss_sec_hw_framework(ppu_thread& ppu, u64 pkg_id, vm::ptr<sys_ss_mc_auth_args> args);
 error_code sys_ss_random_number_generator(u64 pkg_id, vm::ptr<void> buf, u64 size);
 error_code sys_ss_access_control_engine(u64 pkg_id, u64 a2, u64 a3);
 error_code sys_ss_get_console_id(vm::ptr<u8> buf);

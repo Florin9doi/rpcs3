@@ -6,9 +6,12 @@
 #include "Emu/Cell/timers.hpp"
 #include "Emu/Cell/PPUThread.h"
 #include "Emu/system_config.h"
+#include "Crypto/magicgate.h"
 #include "util/sysinfo.hpp"
 
+#include <bit>
 #include <charconv>
+#include <random>
 #include <shared_mutex>
 #include <unordered_set>
 
@@ -107,6 +110,103 @@ void fmt_class_string<sys_ss_rng_error>::format(std::string& out, u64 arg)
 }
 
 LOG_CHANNEL(sys_ss);
+
+struct lv2_mc_auth
+{
+	shared_mutex mutex;
+	magicgate::card_auth auth;
+};
+
+error_code sys_ss_sec_hw_framework(ppu_thread& ppu, u64 pkg_id, vm::ptr<sys_ss_mc_auth_args> args)
+{
+	ppu.state += cpu_flag::wait;
+
+	sys_ss.notice("sys_ss_sec_hw_framework(pkg_id=0x%x, args=*0x%x)", pkg_id, args);
+
+	if (!g_ps3_process_info.debug_or_root())
+	{
+		return CELL_ENOSYS;
+	}
+
+	if (pkg_id != 0x5008) // PS2 memory card authentication
+	{
+		sys_ss.todo("sys_ss_sec_hw_framework(): Unknown packet id 0x%x", pkg_id);
+		return CELL_ENOSYS;
+	}
+
+	if (!args)
+	{
+		return CELL_EFAULT;
+	}
+
+	static_cast<void>(ppu.test_stopped());
+	const sys_ss_mc_auth_args params = *args;
+	ppu.state += cpu_flag::wait;
+
+	// Big-endian like the values of the card
+	const std::array<magicgate::block, 3> in = std::bit_cast<std::array<magicgate::block, 3>>(params.in);
+
+	auto& mc = g_fxo->get<lv2_mc_auth>();
+
+	switch (params.cmd)
+	{
+	case 1:
+	{
+		const std::string path = fs::get_config_dir(true) + "ps3mca.ini";
+		const fs::file file{path};
+
+		if (!file)
+		{
+			sys_ss.error("PS2 memory cards need the MagicGate keys, which are not included in RPCS3. File not found: %s", path);
+			return CELL_ENOSYS;
+		}
+
+		magicgate::card_keys keys;
+
+		if (const std::string error = keys.parse(file.to_string()); !error.empty())
+		{
+			sys_ss.error("Invalid MagicGate keys in %s: %s", path, error);
+			return CELL_ENOSYS;
+		}
+
+		std::random_device rng;
+		const magicgate::block nonce = std::bit_cast<magicgate::block>(std::array<u32, 2>{rng(), rng()});
+
+		std::array<magicgate::block, 3> challenges;
+		{
+			std::lock_guard lock(mc.mutex);
+
+			if (!mc.auth.generate_challenges(keys, in[0], in[1], in[2], nonce, challenges))
+			{
+				sys_ss.error("sys_ss_sec_hw_framework(): Failed to create the challenges");
+				return CELL_EAUTHFAIL;
+			}
+		}
+
+		static_cast<void>(ppu.test_stopped());
+		std::memcpy(args->out, challenges.data(), sizeof(args->out));
+		return CELL_OK;
+	}
+	case 2:
+	{
+		std::lock_guard lock(mc.mutex);
+
+		if (!mc.auth.verify_responses(in))
+		{
+			sys_ss.error("PS2 memory card authentication failed, the responses of the card are wrong");
+			return CELL_EAUTHFAIL;
+		}
+
+		sys_ss.success("PS2 memory card authenticated");
+		return CELL_OK;
+	}
+	default:
+	{
+		sys_ss.todo("sys_ss_sec_hw_framework(): Unknown command %d", params.cmd);
+		return CELL_EINVAL;
+	}
+	}
+}
 
 error_code sys_ss_random_number_generator(u64 pkg_id, vm::ptr<void> buf, u64 size)
 {
