@@ -172,6 +172,12 @@ void usb_device_passthrough::send_libusb_transfer(libusb_transfer* transfer)
 
 bool usb_device_passthrough::open_device()
 {
+	// Already open if another LDD (or the same one) was attached before, a second handle couldn't claim the interfaces
+	if (lusb_handle)
+	{
+		return true;
+	}
+
 	if (libusb_open(lusb_device, &lusb_handle) == LIBUSB_SUCCESS)
 	{
 #ifdef __linux__
@@ -185,6 +191,9 @@ bool usb_device_passthrough::open_device()
 
 void usb_device_passthrough::read_descriptors()
 {
+	// May be called again if the device is reattached
+	device.subnodes.clear();
+
 	// Directly getting configuration descriptors from the device instead of going through libusb parsing functions as they're not needed
 	for (u8 index = 0; index < device._device.bNumConfigurations; index++)
 	{

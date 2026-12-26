@@ -286,6 +286,9 @@ private:
 		{0x054C, 0x01CB, 0x01CB, "PSP Type D", nullptr, nullptr}, // UsbPspCm
 		{0x054C, 0x02D2, 0x02D2, "PSP Slim", nullptr, nullptr},
 
+		// PS1-PS2 MCA
+		{0x054c, 0x02ea, 0x02ea, "PS1-PS2 MCA", nullptr, nullptr},
+
 		// 0x0900: "H050 USJ(C) PCB rev00", 0x0910: "USIO PCB rev00"
 		{0x0B9A, 0x0900, 0x0910, "PS3A-USJ", &usb_device_usio::get_num_emu_devices, &usb_device_usio::make_instance},
 
@@ -785,6 +788,14 @@ void usb_handler_thread::transfer_complete(struct libusb_transfer* transfer)
 
 	UsbTransfer* usbd_transfer = static_cast<UsbTransfer*>(transfer->user_data);
 
+	if (transfer->status == LIBUSB_TRANSFER_CANCELLED)
+	{
+		// Only cancelled by disconnect_usb_device(), nobody is waiting for it anymore
+		usbd_transfer->control_destbuf = nullptr;
+		usbd_transfer->busy = false;
+		return;
+	}
+
 	// TEMP: with RPCS3_TORNE_FAKE_BCAS set, report torne's B-CAS card as ready (state 3 in bits 15:12 of reg 0x0800:0x22ac)
 	if (static const bool fake_bcas = std::getenv("RPCS3_TORNE_FAKE_BCAS"); fake_bcas && transfer->type == LIBUSB_TRANSFER_TYPE_CONTROL && transfer->actual_length == 2)
 	{
@@ -1081,6 +1092,18 @@ void usb_handler_thread::disconnect_usb_device(std::shared_ptr<usb_device> dev, 
 {
 	if (dev->assigned_number && handled_devices.erase(dev->assigned_number))
 	{
+		if (!update_usb_devices)
+		{
+			// The device is still plugged in: stop pending transfers, they would steal the data of the next LDD
+			for (UsbTransfer& transfer : transfers)
+			{
+				if (transfer.busy && !transfer.fake && transfer.transfer && transfer.assigned_number == dev->assigned_number)
+				{
+					libusb_cancel_transfer(transfer.transfer);
+				}
+			}
+		}
+
 		send_message(SYS_USBD_DETACH, dev->assigned_number);
 		sys_usbd.success("USB device(VID=0x%04x, PID=0x%04x) unassigned, handled_device=0x%x", dev->device._device.idVendor, dev->device._device.idProduct, dev->assigned_number);
 		dev->assigned_number = 0;
@@ -1435,6 +1458,7 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 		{"PS3A-USJ", {0x0B9A, 0x0900, 0x0910}},
 		{"Vegas USB Device", {0x1415, 0x0003, 0x0003}}, // PlayTV tuner (SCEH-0036), registered by vegas-rec.sprx
 		{"MB86H4x", {0x054c, 0x04b2, 0x04b2}},          // torne tuner (CECH-ZD1), registered by PvrRecSvr.sprx
+		{"McAdapter", {0x054c, 0x02ea, 0x02ea}},        // PS1/PS2 memory card adaptor (CECHZM1), registered by libmcadpt.sprx
 		{std::string(epson_printer_ldd), {0x04B8, 0x0000, 0xFFFF}}, // Any Epson printer, registered by print_epson_library.sprx
 		{std::string(canon_printer_ldd), {0x04A9, 0x0000, 0xFFFF}}, // Any Canon printer, registered by print_canon_library.sprx
 	};
