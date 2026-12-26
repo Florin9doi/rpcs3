@@ -311,7 +311,7 @@ namespace psf
 			index.key_off = ::narrow<u32>(key_offset);
 			index.param_fmt = entry.second.type();
 			index.param_len = entry.second.size();
-			index.param_max = entry.second.max(true);
+			index.param_max = utils::align(entry.second.max(true), 4); // The VSH ignores entries of unaligned size
 			index.data_off = ::narrow<u32>(data_offset);
 
 			// Update offsets:
@@ -350,7 +350,7 @@ namespace psf
 		for (const auto& entry : psf)
 		{
 			const auto fmt = entry.second.type();
-			const u32 max = entry.second.max(true);
+			const u32 max = utils::align(entry.second.max(true), 4);
 
 			if (fmt == format::integer && max == sizeof(u32))
 			{
