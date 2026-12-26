@@ -3737,11 +3737,13 @@ error_code sys_fs_mapped_free(ppu_thread&, u32 fd, vm::ptr<void> ptr)
 	return CELL_OK;
 }
 
-error_code sys_fs_truncate2(ppu_thread&, u32 fd, u64 size)
+error_code sys_fs_truncate2(ppu_thread& ppu, vm::cptr<char> path, u64 size)
 {
-	sys_fs.todo("sys_fs_truncate2(fd=%d, size=0x%x)", fd, size);
+	// Same operation as cellFsAllocateFileAreaWithInitialData (0xe0000016): unlike sys_fs_truncate, it reserves the disk space.
+	// Used by the media database of the VSH, which reports itself as corrupted if its files don't grow.
+	sys_fs.warning("sys_fs_truncate2(path=%s, size=0x%x)", path, size);
 
-	return CELL_OK;
+	return sys_fs_truncate(ppu, path, size);
 }
 
 error_code sys_fs_get_mount_info_size(ppu_thread&, vm::ptr<u64> len)
