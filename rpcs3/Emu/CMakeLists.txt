@@ -470,6 +470,8 @@ target_sources(rpcs3_emu PRIVATE
     Io/SkylanderPortalIPC.cpp
     Io/TopShotElite.cpp
     Io/TopShotFearmaster.cpp
+    Io/EpsonPrinter.cpp
+    Io/escpr_renderer.cpp
     Io/PlayTV.cpp
     Io/playtv_broadcast.cpp
     Io/Torne.cpp

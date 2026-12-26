@@ -190,6 +190,9 @@
     <Filter Include="Emu\Io\PsMove">
       <UniqueIdentifier>{840c7baa-7d6c-4d5f-b0bf-4d604d9bd188}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Emu\Io\Printer">
+      <UniqueIdentifier>{7c2e9d14-6a3b-4f58-8e21-c95d0b7f3a46}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Emu\Io\PlayTV">
       <UniqueIdentifier>{3f8a2c6e-5b1d-4e7a-9c0f-7d2b8e4a1c59}</UniqueIdentifier>
     </Filter>
@@ -1656,6 +1659,12 @@
     </ClCompile>
     <ClCompile Include="Emu\Io\ps_move_data.cpp">
       <Filter>Emu\Io\PsMove</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\EpsonPrinter.cpp">
+      <Filter>Emu\Io\Printer</Filter>
+    </ClCompile>
+    <ClCompile Include="Emu\Io\escpr_renderer.cpp">
+      <Filter>Emu\Io\Printer</Filter>
     </ClCompile>
     <ClCompile Include="Emu\Io\PlayTV.cpp">
       <Filter>Emu\Io\PlayTV</Filter>
@@ -3297,6 +3306,12 @@
     </ClInclude>
     <ClInclude Include="Emu\Io\turntable_config.h">
       <Filter>Emu\Io\Turntable</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\EpsonPrinter.h">
+      <Filter>Emu\Io\Printer</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\escpr_renderer.h">
+      <Filter>Emu\Io\Printer</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\PlayTV.h">
       <Filter>Emu\Io\PlayTV</Filter>

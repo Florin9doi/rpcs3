@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "sys_usbd.h"
+#include "sys_process.h"
 #include "sys_ppu_thread.h"
 #include "sys_sync.h"
 #include "sys_memory.h"
@@ -34,6 +35,7 @@
 #include "Emu/Io/TopShotElite.h"
 #include "Emu/Io/TopShotFearmaster.h"
 #include "Emu/Io/Turntable.h"
+#include "Emu/Io/EpsonPrinter.h"
 #include "Emu/Io/PlayTV.h"
 #include "Emu/Io/Torne.h"
 #include "Emu/Io/turntable_config.h"
@@ -76,11 +78,15 @@ void fmt_class_string<libusb_transfer>::format(std::string& out, u64 arg)
 	fmt::append(out, "TR[r:%d][sz:%d] => %s", +transfer.status, transfer.actual_length, fmt::buf_to_hexstring(&transfer.buffer[data_start], transfer.actual_length));
 }
 
+// Registered by print_epson_library.sprx
+constexpr std::string_view epson_printer_ldd = "EPSON Printer USB Driver";
+
 struct UsbLdd
 {
 	u16 id_vendor{};
 	u16 id_product_min{};
 	u16 id_product_max{};
+	bool always_attached = false; // The devices stay visible to libusbd without the driver
 };
 
 struct UsbPipe
@@ -128,7 +134,7 @@ public:
 	void transfer_complete(libusb_transfer* transfer);
 
 	// LDDs handling functions
-	bool add_ldd(std::string_view product, u16 id_vendor, u16 id_product_min, u16 id_product_max);
+	bool add_ldd(std::string_view product, u16 id_vendor, u16 id_product_min, u16 id_product_max, bool always_attached = false);
 	bool remove_ldd(std::string_view product);
 
 	// Pipe functions
@@ -263,6 +269,10 @@ private:
 		// TV Tuners
 		{0x1415, 0x0003, 0x0003, "PlayTV SCEH-0036", &usb_device_playtv::get_num_emu_devices, &usb_device_playtv::make_instance},
 		{0x054c, 0x04b2, 0x04b2, "Torne CECH-ZD1 J", &usb_device_torne::get_num_emu_devices, &usb_device_torne::make_instance},
+
+		// Printers
+		{0x04B8, 0x0005, 0x0005, "Epson PictureMate 2005", &usb_device_epson_printer::get_num_emu_devices, &usb_device_epson_printer::make_picturemate},
+		{0x04B8, 0x0827, 0x0827, "Epson Stylus Photo RX580", &usb_device_epson_printer::get_num_emu_devices, &usb_device_epson_printer::make_rx580},
 
 		// PSP Devices
 		{0x054C, 0x01C8, 0x01C8, "PSP Type A", nullptr, nullptr},
@@ -846,9 +856,14 @@ void usb_handler_thread::transfer_complete(struct libusb_transfer* transfer)
 	sys_usbd.trace("Transfer complete(0x%x): %s", usbd_transfer->transfer_id, *transfer);
 }
 
-bool usb_handler_thread::add_ldd(std::string_view product, u16 id_vendor, u16 id_product_min, u16 id_product_max)
+bool usb_handler_thread::add_ldd(std::string_view product, u16 id_vendor, u16 id_product_min, u16 id_product_max, bool always_attached)
 {
-	if (ldds.try_emplace(std::string(product), UsbLdd{id_vendor, id_product_min, id_product_max}).second)
+	if (const auto iterator = ldds.find(product); iterator != ldds.end() && iterator->second.always_attached)
+	{
+		return true;
+	}
+
+	if (ldds.try_emplace(std::string(product), UsbLdd{id_vendor, id_product_min, id_product_max, always_attached}).second)
 	{
 		for (const auto& dev : usb_devices)
 		{
@@ -871,6 +886,11 @@ bool usb_handler_thread::remove_ldd(std::string_view product)
 {
 	if (const auto iterator = ldds.find(product); iterator != ldds.end())
 	{
+		if (iterator->second.always_attached)
+		{
+			return true;
+		}
+
 		for (const auto& dev : usb_devices)
 		{
 			if (!dev->assigned_number)
@@ -1041,7 +1061,11 @@ void usb_handler_thread::connect_usb_device(std::shared_ptr<usb_device> dev, boo
 			dev->read_descriptors();
 			dev->assigned_number = dev_counter++; // assign current dev_counter, and atomically increment0
 			handled_devices.emplace(dev->assigned_number, std::pair(UsbInternalDevice{0x00, narrow<u8>(dev->assigned_number), 0x02, 0x40}, dev));
-			send_message(SYS_USBD_ATTACH, dev->assigned_number);
+
+			// Before the initialization, libusbd gets it from the device list
+			if (is_init)
+				send_message(SYS_USBD_ATTACH, dev->assigned_number);
+
 			sys_usbd.success("USB device(VID=0x%04x, PID=0x%04x) matches up with LDD <%s>, assigned as handled_device=0x%x", dev->device._device.idVendor, dev->device._device.idProduct, name, dev->assigned_number);
 			return;
 		}
@@ -1230,6 +1254,13 @@ error_code sys_usbd_initialize(ppu_thread& ppu, vm::ptr<u32> handle)
 	{
 		std::lock_guard lock(usbh.mutex);
 
+		// The real libusbd knows all devices from the beginning. This one only gets the ones with a driver, after it was registered.
+		// That is too late for the printer driver: it only looks once, right after registering itself.
+		if (!usbh.is_init && g_ps3_process_info.get_cellos_appname() == "vsh.self"sv)
+		{
+			usbh.add_ldd(epson_printer_ldd, 0x04B8, 0x0000, 0xFFFF, true);
+		}
+
 		// Must not occur (lv2 allows multiple handles, cellUsbd does not)
 		ensure(!usbh.is_init.exchange(true));
 	}
@@ -1398,6 +1429,7 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 		{"PS3A-USJ", {0x0B9A, 0x0900, 0x0910}},
 		{"Vegas USB Device", {0x1415, 0x0003, 0x0003}}, // PlayTV tuner (SCEH-0036), registered by vegas-rec.sprx
 		{"MB86H4x", {0x054c, 0x04b2, 0x04b2}},          // torne tuner (CECH-ZD1), registered by PvrRecSvr.sprx
+		{std::string(epson_printer_ldd), {0x04B8, 0x0000, 0xFFFF}}, // Any Epson printer, registered by print_epson_library.sprx
 	};
 
 	if (const auto iterator = predefined_ldds.find(product); iterator != predefined_ldds.end())
