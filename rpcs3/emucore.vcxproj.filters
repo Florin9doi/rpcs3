@@ -1666,6 +1666,9 @@
     <ClCompile Include="Emu\Io\escpr_renderer.cpp">
       <Filter>Emu\Io\Printer</Filter>
     </ClCompile>
+    <ClCompile Include="Emu\Io\printer_page_writer.cpp">
+      <Filter>Emu\Io\Printer</Filter>
+    </ClCompile>
     <ClCompile Include="Emu\Io\PlayTV.cpp">
       <Filter>Emu\Io\PlayTV</Filter>
     </ClCompile>
@@ -3311,6 +3314,9 @@
       <Filter>Emu\Io\Printer</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\escpr_renderer.h">
+      <Filter>Emu\Io\Printer</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\printer_page_writer.h">
       <Filter>Emu\Io\Printer</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\PlayTV.h">

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "util/types.hpp"
+#include "Emu/Io/printer_page_writer.h"
 
 #include <memory>
 #include <string>
@@ -15,22 +15,7 @@
 class escpr_renderer
 {
 public:
-	// Receives the pages while they are being printed, from top to bottom. Nothing but the current row is kept in memory.
-	class page_output
-	{
-	public:
-		virtual ~page_output() = default;
-
-		virtual void begin_page(u32 number, u32 width, u32 height) = 0; // The number is 1-based
-		virtual void write_row(const std::vector<u8>& row) = 0;         // RGB, 8 bits per channel
-		virtual void end_page() = 0;                                    // After all rows
-
-		// Part of a JPEG file, between begin_jpeg and end_page. Sent by some hosts instead of the rows.
-		virtual void begin_jpeg(u32 number) = 0;
-		virtual void write_jpeg(const u8* data, usz size) = 0;
-	};
-
-	explicit escpr_renderer(std::unique_ptr<page_output> output);
+	explicit escpr_renderer(std::unique_ptr<printer_page_output> output);
 
 	void feed(const u8* data, usz size);
 
@@ -63,7 +48,7 @@ private:
 	void begin_rows();
 	void advance_to(u32 y);
 
-	std::unique_ptr<page_output> m_output;
+	std::unique_ptr<printer_page_output> m_output;
 	std::vector<u8> m_buffer;
 	mode m_mode = mode::escp;
 

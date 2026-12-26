@@ -102,7 +102,7 @@ namespace
 	}
 }
 
-escpr_renderer::escpr_renderer(std::unique_ptr<page_output> output)
+escpr_renderer::escpr_renderer(std::unique_ptr<printer_page_output> output)
 	: m_output(std::move(output))
 {
 }

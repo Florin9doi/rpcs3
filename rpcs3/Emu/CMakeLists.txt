@@ -472,6 +472,7 @@ target_sources(rpcs3_emu PRIVATE
     Io/TopShotFearmaster.cpp
     Io/EpsonPrinter.cpp
     Io/escpr_renderer.cpp
+    Io/printer_page_writer.cpp
     Io/PlayTV.cpp
     Io/playtv_broadcast.cpp
     Io/Torne.cpp

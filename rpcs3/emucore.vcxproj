@@ -107,6 +107,7 @@
     <ClCompile Include="Emu\Io\TopShotFearmaster.cpp" />
     <ClCompile Include="Emu\Io\EpsonPrinter.cpp" />
     <ClCompile Include="Emu\Io\escpr_renderer.cpp" />
+    <ClCompile Include="Emu\Io\printer_page_writer.cpp" />
     <ClCompile Include="Emu\Io\PlayTV.cpp" />
     <ClCompile Include="Emu\Io\playtv_broadcast.cpp" />
     <ClCompile Include="Emu\Io\Torne.cpp" />
@@ -707,6 +708,7 @@
     <ClInclude Include="Emu\Io\topshotfearmaster_config.h" />
     <ClInclude Include="Emu\Io\EpsonPrinter.h" />
     <ClInclude Include="Emu\Io\escpr_renderer.h" />
+    <ClInclude Include="Emu\Io\printer_page_writer.h" />
     <ClInclude Include="Emu\Io\PlayTV.h" />
     <ClInclude Include="Emu\Io\playtv_broadcast.h" />
     <ClInclude Include="Emu\Io\Torne.h" />
