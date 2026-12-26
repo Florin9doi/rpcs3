@@ -1410,6 +1410,22 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 	return CELL_OK;
 }
 
+// Same as sys_usbd_register_ldd, but the driver attaches to single interfaces instead of whole devices.
+// Unregistered with sys_usbd_unregister_ldd.
+error_code sys_usbd_register_composite_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_product, u16 slen_product)
+{
+	return sys_usbd_register_ldd(ppu, handle, s_product, slen_product);
+}
+
+// Counterpart of sys_usbd_attach for the composite drivers
+error_code sys_usbd_attach_composite(ppu_thread& ppu, u32 handle, u32 ldd_id, u32 unk1, u32 unk2, u32 interface_index, u32 unk3)
+{
+	ppu.state += cpu_flag::wait;
+
+	sys_usbd.todo("sys_usbd_attach_composite(handle=0x%x, ldd_id=0x%x, unk1=0x%x, unk2=0x%x, interface_index=%d, unk3=0x%x)", handle, ldd_id, unk1, unk2, interface_index, unk3);
+	return CELL_OK;
+}
+
 error_code sys_usbd_unregister_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_product, u16 slen_product)
 {
 	ppu.state += cpu_flag::wait;

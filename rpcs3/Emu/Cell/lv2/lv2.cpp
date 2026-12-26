@@ -603,8 +603,8 @@ const std::array<std::pair<ppu_intrp_func_t, std::string_view>, 1024> g_ppu_sysc
 	null_func,//BIND_SYSC(sys_...),                         //560 (0x230)  ROOT
 	null_func,//BIND_SYSC(sys_...),                         //561 (0x231)  ROOT
 	null_func,//BIND_SYSC(sys_...),                         //562 (0x232)  ROOT
-	null_func,//BIND_SYSC(sys_...),                         //563 (0x233)
-	null_func,//BIND_SYSC(sys_...),                         //564 (0x234)
+	BIND_SYSC(sys_usbd_register_composite_ldd),             //563 (0x233)
+	BIND_SYSC(sys_usbd_attach_composite),                   //564 (0x234)
 	null_func,//BIND_SYSC(sys_...),                         //565 (0x235)
 	null_func,//BIND_SYSC(sys_...),                         //566 (0x236)
 	BIND_SYSC(sys_usbd_map_shared_memory),                  //567 (0x237)
