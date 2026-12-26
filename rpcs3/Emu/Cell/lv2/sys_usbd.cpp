@@ -36,6 +36,7 @@
 #include "Emu/Io/TopShotFearmaster.h"
 #include "Emu/Io/Turntable.h"
 #include "Emu/Io/EpsonPrinter.h"
+#include "Emu/Io/CanonPrinter.h"
 #include "Emu/Io/PlayTV.h"
 #include "Emu/Io/Torne.h"
 #include "Emu/Io/turntable_config.h"
@@ -80,6 +81,9 @@ void fmt_class_string<libusb_transfer>::format(std::string& out, u64 arg)
 
 // Registered by print_epson_library.sprx
 constexpr std::string_view epson_printer_ldd = "EPSON Printer USB Driver";
+
+// Registered by print_canon_library.sprx
+constexpr std::string_view canon_printer_ldd = "Canon Inkjet Printer";
 
 struct UsbLdd
 {
@@ -273,6 +277,7 @@ private:
 		// Printers
 		{0x04B8, 0x0005, 0x0005, "Epson PictureMate 2005", &usb_device_epson_printer::get_num_emu_devices, &usb_device_epson_printer::make_picturemate},
 		{0x04B8, 0x0827, 0x0827, "Epson Stylus Photo RX580", &usb_device_epson_printer::get_num_emu_devices, &usb_device_epson_printer::make_rx580},
+		{0x04A9, 0x1725, 0x1725, "Canon PIXMA MP610", &usb_device_canon_printer::get_num_emu_devices, &usb_device_canon_printer::make_mp610},
 
 		// PSP Devices
 		{0x054C, 0x01C8, 0x01C8, "PSP Type A", nullptr, nullptr},
@@ -1259,6 +1264,7 @@ error_code sys_usbd_initialize(ppu_thread& ppu, vm::ptr<u32> handle)
 		if (!usbh.is_init && g_ps3_process_info.get_cellos_appname() == "vsh.self"sv)
 		{
 			usbh.add_ldd(epson_printer_ldd, 0x04B8, 0x0000, 0xFFFF, true);
+			usbh.add_ldd(canon_printer_ldd, 0x04A9, 0x0000, 0xFFFF, true);
 		}
 
 		// Must not occur (lv2 allows multiple handles, cellUsbd does not)
@@ -1430,6 +1436,7 @@ error_code sys_usbd_register_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_p
 		{"Vegas USB Device", {0x1415, 0x0003, 0x0003}}, // PlayTV tuner (SCEH-0036), registered by vegas-rec.sprx
 		{"MB86H4x", {0x054c, 0x04b2, 0x04b2}},          // torne tuner (CECH-ZD1), registered by PvrRecSvr.sprx
 		{std::string(epson_printer_ldd), {0x04B8, 0x0000, 0xFFFF}}, // Any Epson printer, registered by print_epson_library.sprx
+		{std::string(canon_printer_ldd), {0x04A9, 0x0000, 0xFFFF}}, // Any Canon printer, registered by print_canon_library.sprx
 	};
 
 	if (const auto iterator = predefined_ldds.find(product); iterator != predefined_ldds.end())
