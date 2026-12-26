@@ -55,6 +55,12 @@ std::vector<std::string> g_ppu_function_names;
 atomic_t<u32> liblv2_begin = 0, liblv2_end = 0;
 atomic_t<bool> libusbd_active = false;
 
+static bool contains_libusbd(std::string_view path)
+{
+	// The VSH uses a copy in sys_audio.sprx
+	return path.ends_with("sys/external/libusbd.sprx"sv) || path.ends_with("sys/internal/sys_audio.sprx"sv);
+}
+
 extern u32 ppu_generate_id(std::string_view name)
 {
 	// Symbol name suffix
@@ -1972,7 +1978,7 @@ shared_ptr<lv2_prx> ppu_load_prx(const ppu_prx_object& elf, bool virtual_load, c
 		liblv2_begin = prx->segs[0].addr;
 		liblv2_end = prx->segs[0].addr + prx->segs[0].size;
 	}
-	if (prx->path.ends_with("sys/external/libusbd.sprx"sv))
+	if (contains_libusbd(prx->path))
 	{
 		libusbd_active = true;
 	}
@@ -2110,7 +2116,7 @@ void ppu_unload_prx(const lv2_prx& prx)
 		liblv2_begin = 0;
 		liblv2_end = 0;
 	}
-	if (prx.path.ends_with("sys/external/libusbd.sprx"sv))
+	if (contains_libusbd(prx.path))
 	{
 		libusbd_active = false;
 	}
