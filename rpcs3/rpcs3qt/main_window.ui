@@ -274,6 +274,7 @@
      <addaction name="confGunCon3Act"/>
      <addaction name="confTopShotEliteAct"/>
      <addaction name="confTopShotFearmasterAct"/>
+     <addaction name="confRodAndReelAct"/>
      <addaction name="confLogitechG27Act"/>
     </widget>
     <addaction name="confCPUAct"/>
@@ -1557,6 +1558,11 @@
   <action name="confTopShotFearmasterAct">
    <property name="text">
     <string>Top Shot Fearmaster</string>
+   </property>
+  </action>
+  <action name="confRodAndReelAct">
+   <property name="text">
+    <string>Rapala Rod and Reel</string>
    </property>
   </action>
   <action name="confLogitechG27Act">

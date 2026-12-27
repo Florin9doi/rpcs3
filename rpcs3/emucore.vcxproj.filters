@@ -1645,6 +1645,9 @@
     <ClCompile Include="Emu\Io\GunCon3.cpp">
       <Filter>Emu\Io\GunCon</Filter>
     </ClCompile>
+    <ClCompile Include="Emu\Io\RodAndReel.cpp">
+      <Filter>Emu\Io</Filter>
+    </ClCompile>
     <ClCompile Include="Emu\Io\Infinity.cpp">
       <Filter>Emu\Io\Infinity</Filter>
     </ClCompile>
@@ -3300,6 +3303,12 @@
     </ClInclude>
     <ClInclude Include="Emu\Io\guncon3_config.h">
       <Filter>Emu\Io\GunCon</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\RodAndReel.h">
+      <Filter>Emu\Io</Filter>
+    </ClInclude>
+    <ClInclude Include="Emu\Io\rodandreel_config.h">
+      <Filter>Emu\Io</Filter>
     </ClInclude>
     <ClInclude Include="Emu\Io\Infinity.h">
       <Filter>Emu\Io\Infinity</Filter>
