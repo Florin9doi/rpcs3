@@ -4,6 +4,8 @@
 #include "sys_sync.h"
 
 #include <queue>
+#include <thread>
+#include <vector>
 #include "Emu/System.h"
 #include "Emu/system_config.h"
 #include "Emu/IdManager.h"
@@ -29,6 +31,8 @@
 #include "Emu/Io/buzz_config.h"
 #include "Emu/Io/GameTablet.h"
 #include "Emu/Io/GunCon3.h"
+#include "Emu/Io/PSP.h"
+#include "Emu/Io/pspcm_manager.h"
 #include "Emu/Io/TopShotElite.h"
 #include "Emu/Io/TopShotFearmaster.h"
 #include "Emu/Io/Turntable.h"
@@ -734,7 +738,7 @@ void usb_handler_thread::transfer_complete(struct libusb_transfer* transfer)
 
 	if (transfer->status != 0)
 	{
-		sys_usbd.error("Transfer Error: %d", +transfer->status);
+		sys_usbd.error("Transfer Error: ep=0x%x, status=%d", +transfer->endpoint, +transfer->status);
 	}
 
 	switch (transfer->status)
@@ -845,7 +849,13 @@ u32 usb_handler_thread::open_pipe(u32 device_handle, u8 endpoint)
 
 bool usb_handler_thread::close_pipe(u32 pipe_id)
 {
-	return open_pipes.erase(pipe_id) != 0;
+	const auto found = open_pipes.find(pipe_id);
+	if (found == open_pipes.end())
+		return false;
+
+	found->second.device->pipe_closed(found->second.endpoint);
+	open_pipes.erase(found);
+	return true;
 }
 
 bool usb_handler_thread::is_pipe(u32 pipe_id) const
@@ -1005,7 +1015,11 @@ void usb_handler_thread::disconnect_usb_device(std::shared_ptr<usb_device> dev, 
 		dev->assigned_number = 0;
 		std::erase_if(open_pipes, [&](const auto& val)
 		{
-			return val.second.device == dev;
+			if (val.second.device != dev)
+				return false;
+
+			dev->pipe_closed(val.second.endpoint);
+			return true;
 		});
 	}
 	if (update_usb_devices)
@@ -1181,6 +1195,23 @@ error_code sys_usbd_initialize(ppu_thread& ppu, vm::ptr<u32> handle)
 		// Must not occur (lv2 allows multiple handles, cellUsbd does not)
 		ensure(!usbh.is_init.exchange(true));
 	}
+
+	// The PSP link: it tells when a PSP is there, this plugs the emulated device in and out.
+	g_fxo->init<named_thread<pspcm_manager>>(
+		[](const pspcm_descriptors& desc)
+		{
+			auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
+			std::lock_guard lock(usbh.mutex);
+			auto dev = std::make_shared<usb_device_psp>(usbh.get_new_location(), desc);
+			usbh.connect_usb_device(dev, true);
+			return dev;
+		},
+		[](const std::shared_ptr<usb_device_psp>& dev)
+		{
+			auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
+			std::lock_guard lock(usbh.mutex);
+			usbh.disconnect_usb_device(dev, true);
+		});
 
 	ppu.check_state();
 	*handle = 0x115B;

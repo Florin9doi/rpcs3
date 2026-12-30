@@ -232,6 +232,11 @@ public:
 		return true;
 	}
 
+	// A pipe of the device was closed. Emulated devices that keep transfers open have to end those of the endpoint
+	virtual void pipe_closed(u8 /*endpoint*/)
+	{
+	}
+
 	void get_location(u8* location) const;
 	virtual void read_descriptors();
 
